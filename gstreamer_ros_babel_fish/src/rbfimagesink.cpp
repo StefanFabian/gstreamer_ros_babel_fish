@@ -18,7 +18,6 @@
 #include "gstreamer_ros_babel_fish/format_conversion.hpp"
 #include "gstreamer_ros_babel_fish/ros_node_interface.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <camera_calibration_parsers/parse.hpp>
 #include <rcl/validate_topic_name.h>
 #include <rclcpp/rclcpp.hpp>
@@ -27,6 +26,18 @@
 #include <sensor_msgs/msg/compressed_image.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/srv/set_camera_info.hpp>
+
+#if __has_include( <ament_index_cpp/version.h> )
+  #include <ament_index_cpp/version.h>
+#else
+  #define AMENT_INDEX_CPP_VERSION_GTE( major, minor, patch ) false
+#endif
+
+#if AMENT_INDEX_CPP_VERSION_GTE( 1, 13, 2 )
+  #include <ament_index_cpp/get_package_share_path.hpp>
+#else
+  #include <ament_index_cpp/get_package_share_directory.hpp>
+#endif
 
 #include <chrono>
 #include <memory>
@@ -557,7 +568,16 @@ static bool resolve_camera_info_url( const std::string &url, std::string &path,
     std::string package_name = package_path.substr( 0, slash );
     std::string relative_path = package_path.substr( slash + 1 );
     try {
-      path = ament_index_cpp::get_package_share_directory( package_name ) + "/" + relative_path;
+#if AMENT_INDEX_CPP_VERSION_GTE( 1, 13, 2 )
+      path = ament_index_cpp::get_package_share_path( package_name ).string();
+#elif AMENT_INDEX_CPP_VERSION_GTE( 1, 13, 0 )
+      std::filesystem::path package_share_path;
+      ament_index_cpp::get_package_share_directory( package_name, package_share_path );
+      path = package_share_path.string();
+#else
+      path = ament_index_cpp::get_package_share_directory( package_name );
+#endif
+      path = path + "/" + relative_path;
       return true;
     } catch ( const std::exception &e ) {
       error_message = e.what();
